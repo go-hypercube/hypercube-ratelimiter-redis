@@ -4,11 +4,12 @@ package redis
 import (
 	"context"
 	"fmt"
+	"strconv"
+	"time"
+
 	rl "github.com/go-hypercube/go-hypercube/ratelimiter"
 	"github.com/go-hypercube/go-hypercube/ratelimiter/engine"
 	"github.com/redis/go-redis/v9"
-	"strconv"
-	"time"
 )
 
 // Limiter borrows a client; the caller owns its lifecycle.
