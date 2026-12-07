@@ -12,33 +12,67 @@ jobs:
     name: test
     runs-on: ubuntu-latest
 
+    services:
+      redis:
+        image: redis:8
+        ports:
+          - 16379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+
+    defaults:
+      run:
+        working-directory: hypercube-ratelimiter-redis
+
     steps:
       - uses: actions/checkout@v7
+        with:
+          path: hypercube-ratelimiter-redis
+      - uses: actions/checkout@v7
+        with:
+          repository: go-hypercube/go-hypercube
+          ref: main
+          path: go-hypercube
       - uses: actions/setup-go@v7
         with:
-          go-version-file: "./go.mod"
-          ache-dependency-path: "./go.mod"
+          go-version-file: "./hypercube-ratelimiter-redis/go.mod"
+          cache-dependency-path: "./hypercube-ratelimiter-redis/go.sum"
           cache: true
 
       - name: Download dependencies
         run: go mod download
 
       - name: Run tests with race
-        run: go test -race ./...
+        env:
+          REDIS_ADDR: 127.0.0.1:16379
+        run: go test -race -count=1 -timeout=5m -v ./...
 
   lint:
     name: lint
     runs-on: ubuntu-latest
 
+    defaults:
+      run:
+        working-directory: hypercube-ratelimiter-redis
+
     steps:
       - uses: actions/checkout@v7
+        with:
+          path: hypercube-ratelimiter-redis
+      - uses: actions/checkout@v7
+        with:
+          repository: go-hypercube/go-hypercube
+          ref: main
+          path: go-hypercube
       - uses: actions/setup-go@v7
         with:
-          go-version-file: "./go.mod"
-          ache-dependency-path: "./go.mod"
+          go-version-file: "./hypercube-ratelimiter-redis/go.mod"
+          cache-dependency-path: "./hypercube-ratelimiter-redis/go.sum"
           cache: true
 
       - name: golangci-lint
         uses: golangci/golangci-lint-action@v9
         with:
           version: latest
+          working-directory: hypercube-ratelimiter-redis

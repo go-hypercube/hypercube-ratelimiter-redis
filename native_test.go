@@ -1,11 +1,9 @@
 package redis
 
 import (
+	"context"
 	"crypto/rand"
 	"fmt"
-	rl "github.com/go-hypercube/go-hypercube/ratelimiter"
-	"github.com/go-hypercube/go-hypercube/ratelimiter/engine"
-	"github.com/redis/go-redis/v9"
 	"os"
 	"sort"
 	"strconv"
@@ -13,26 +11,42 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	rl "github.com/go-hypercube/go-hypercube/ratelimiter"
+	"github.com/go-hypercube/go-hypercube/ratelimiter/engine"
+	"github.com/redis/go-redis/v9"
 )
 
-func testLimiter(t testing.TB) *Limiter {
-	t.Helper()
+func testLimiter(tb testing.TB) *Limiter {
+	tb.Helper()
 	addr := os.Getenv("REDIS_ADDR")
 	if addr == "" {
-		t.Skip("set REDIS_ADDR")
+		tb.Skip("set REDIS_ADDR")
 	}
 	client := redis.NewClient(&redis.Options{Addr: addr, MaxRetries: -1})
-	t.Cleanup(func() { _ = client.Close() })
+	tb.Cleanup(func() { _ = client.Close() })
 	l, e := New(client, rl.Policy{Algorithm: rl.FixedWindow, Limit: 10, Period: time.Second}, rand.Text())
 	if e != nil {
-		t.Fatal(e)
+		tb.Fatal(e)
 	}
 	return l
 }
+
 func TestFixedExpiry(t *testing.T) {
 	l := testLimiter(t)
-	ctx := t.Context()
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
 	key := "test:" + rand.Text()
+	keys := []string{key}
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		for _, key := range keys {
+			if err := l.client.Del(ctx, key).Err(); err != nil {
+				t.Errorf("cleanup test key: %v", err)
+			}
+		}
+	})
 	// Advance only the script clock; use a fresh key at rollover as server expiry would.
 	sec := time.Now().Unix() + 60
 	run := func(us, cost int64) ([]int64, error) {
@@ -49,12 +63,14 @@ func TestFixedExpiry(t *testing.T) {
 		}
 	}
 	key = "test:" + rand.Text()
+	keys = append(keys, key)
 	sec++
 	r, e := run(0, 10)
 	if e != nil || r[1] != 10 || r[2] != 1000000 {
 		t.Fatal(r, e)
 	}
 }
+
 func BenchmarkFixedWindow(b *testing.B) {
 	for _, mode := range []string{"previous", "native"} {
 		for _, keys := range []int{1, 256} {

@@ -20,3 +20,25 @@ before publishing this module.
 See [backend test commands](../go-hypercube/ratelimiter/README.md#running-the-backend-test-matrix) for the environment-variable setup. Use `-count=1` to force live checks. Unset variables skip the corresponding service; configured unreachable services fail.
 
 Fixed windows require Redis 8.8+ and whole-millisecond periods. Each admission uses one server-time script with a bounded INCREX and an absolute window expiry.
+
+## Testing with CI services
+
+Keep this repository beside a `go-hypercube` checkout of `main`, as required by the local `go.mod` replacement. CI checks out both siblings for tests and lint.
+
+Run ordinary tests without service variables:
+
+```sh
+go test -race -count=1 -timeout=5m -v ./...
+make lint
+```
+
+The following variables configure tests only. An unset variable skips its live suite; a configured but unreachable service fails readiness. CI runs the live suites alongside the existing unit tests.
+
+```sh
+docker run --rm -d --name hc-test-redis -p 16379:6379 redis:8
+# Wait for: docker exec hc-test-redis redis-cli ping
+export REDIS_ADDR=127.0.0.1:16379
+go test -race -count=1 -timeout=5m -v ./...
+```
+
+Live suites use unique namespaces or resource names and bounded contexts. Cleanup removes only test-owned resources; shared adapter schema tables remain. To check repeatability, run the same command with `-count=2`. Container checks require Docker-capable execution or GitHub Actions.
