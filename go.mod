@@ -3,7 +3,7 @@ module github.com/go-hypercube/hypercube-ratelimiter-redis
 go 1.27.3
 
 require (
-	github.com/go-hypercube/go-hypercube v0.0.0
+	github.com/go-hypercube/go-hypercube v0.0.0-20261230021522-fd51b11efdfc
 	github.com/redis/go-redis/v9 v9.21.0
 )
 
